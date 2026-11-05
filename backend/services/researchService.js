@@ -670,7 +670,8 @@ Return the final concise report.
                     "Content-Type": "application/json"
                 },
 
-                body: payloadString
+                body: payloadString,
+                signal: AbortSignal.timeout(Number(process.env.OLLAMA_TIMEOUT_MS) || 90000)
             }
         );
 
@@ -1025,6 +1026,7 @@ Return the final concise report.
 module.exports = {
     summarizeWebResearch
 };
+
 
 
 

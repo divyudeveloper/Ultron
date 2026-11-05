@@ -1,6 +1,7 @@
 ﻿const systemAgent = require("./systemAgent");
 const {
-    executeAndVerifyApp
+    executeAndVerifyApp,
+    executeDesktopAction
 } = require("./desktopAgent");
 const planner = require("./planner");
 
@@ -58,7 +59,10 @@ const registry = {
             "YouTube",
             "YouTube open kar diya.",
             "YouTube open nahi ho paaya."
-        )
+        ),
+
+    close_youtube: () =>
+        executeDesktopAction("press_key", "ctrl+w")
 };
 
 function createPlan(command) {
@@ -79,4 +83,6 @@ module.exports = {
     handleIntent,
     createPlan
 };
+
+
 

@@ -39,3 +39,11 @@ llama-*.mjs
 **/*performance*
 **/*speed-optimized*
 **/*.txt
+
+# ULTRON local backups and temporary tests
+*.bak
+*.cjs
+ULTRON_COMPLETE_AUDIT.csv
+ULTRON_FINAL_REPAIR.ps1
+patch-whatsapp.ps1
+ollama-request.json

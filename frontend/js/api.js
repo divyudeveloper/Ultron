@@ -1,4 +1,4 @@
-const API_BASE_URL = "http://localhost:3000/api";
+﻿const API_BASE_URL = "/api";
 
 
 /* =========================================================
@@ -215,3 +215,5 @@ async function executeULTRONTask(task) {
     if (!response.ok) throw new Error("Task execution request failed.");
     return response.json();
 }
+
+

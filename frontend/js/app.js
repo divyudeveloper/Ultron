@@ -1,4 +1,4 @@
-﻿  /* =========================================================
+  /* =========================================================
    ULTRON PAGE RELOAD PROTECTION
 ========================================================= */
 
@@ -370,7 +370,7 @@ const commandOutput =
 
 async function executeCommand() {
     console.warn(
-        "🔥 EXECUTE COMMAND TRIGGERED",
+        "?? EXECUTE COMMAND TRIGGERED",
         Date.now(),
         new Error().stack
     );
@@ -525,7 +525,7 @@ if (voiceButton) {
 
 
             const result =
-                startVoiceRecognition();
+                enableAutoVoice();
 
 
             if (
@@ -556,7 +556,7 @@ if (stopVoiceButton) {
             event.preventDefault();
 
 
-            stopVoiceRecognition();
+            disableAutoVoice();
 
               window.speechSynthesis.cancel();
 
@@ -1296,9 +1296,7 @@ async function sendChatMessage() {
         ================================================= */
 
         const result =
-            await sendAIMessage(
-                message
-            );
+            await sendCommand(message);
 
 
         const responseTime =
@@ -1342,7 +1340,7 @@ async function sendChatMessage() {
         if (chatStatus) {
 
             chatStatus.textContent =
-                `ULTRON READY • ${(responseTime / 1000).toFixed(2)}s`;
+                `ULTRON READY � ${(responseTime / 1000).toFixed(2)}s`;
         }
 
 
@@ -1847,6 +1845,8 @@ setInterval(
     updateSystemMonitor,
     5000
 );
+
+
 
 
 

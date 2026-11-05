@@ -1,4 +1,4 @@
-/* =========================================================
+﻿/* =========================================================
    ULTRON MEMORY SERVICE
 ========================================================= */
 
@@ -263,6 +263,44 @@ function getPreferenceKey(content) {
     return null;
 }
 
+
+function getMemoryCategory(content) {
+    const text = normalizeMemoryText(content);
+
+    if (/(?:my|mera|user\s+ka)\s+name/i.test(text)) {
+        return "identity";
+    }
+
+    if (/favorite\s+(?:editor|ide|programming\s+language|language|color|colour)/i.test(text)) {
+        return "preference";
+    }
+
+    if (/(?:explain|samjha|samjhao|language|hinglish)/i.test(text)) {
+        return "communication";
+    }
+
+    return "general";
+}
+
+
+function getMemoryImportance(content, category) {
+    const text = normalizeMemoryText(content);
+
+    if (category === "identity") {
+        return 10;
+    }
+
+    if (category === "communication") {
+        return 9;
+    }
+
+    if (category === "preference") {
+        return 7;
+    }
+
+    return 5;
+}
+
 function saveMemory(
     type,
     content
@@ -330,6 +368,16 @@ function saveMemory(
             existing.content =
                 cleanContent;
 
+
+            existing.category =
+                getMemoryCategory(cleanContent);
+
+            existing.importance =
+                getMemoryImportance(
+                    cleanContent,
+                    existing.category
+                );
+
             existing.updatedAt =
                 new Date().toISOString();
 
@@ -346,6 +394,16 @@ const memory = {
 
         id:
             Date.now(),
+
+
+        category:
+            getMemoryCategory(cleanContent),
+
+        importance:
+            getMemoryImportance(
+                cleanContent,
+                getMemoryCategory(cleanContent)
+            ),
 
         type:
             cleanType,
@@ -455,6 +513,8 @@ function scoreMemory(
 
 
     let score = 0;
+
+    score += Number(memory?.importance) || 0;
 
 
     /* -----------------------------------------------------

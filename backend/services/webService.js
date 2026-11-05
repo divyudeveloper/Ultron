@@ -1,4 +1,4 @@
-const dns = require("dns").promises;
+﻿const dns = require("dns").promises;
 const net = require("net");
 
 const WEB_TIMEOUT_MS = positiveNumber(process.env.WEB_TIMEOUT_MS, 15_000);
@@ -18,6 +18,41 @@ function positiveNumber(value, fallback) {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
+async function readResponseTextLimited(response, maxBytes) {
+    if (!response.body || !response.body.getReader) {
+        throw new Error("Response streaming is unavailable.");
+    }
+
+    const reader = response.body.getReader();
+    const chunks = [];
+    let totalBytes = 0;
+
+    try {
+        while (true) {
+            const { done, value } = await reader.read();
+
+            if (done) break;
+
+            totalBytes += value.byteLength;
+
+            if (totalBytes > maxBytes) {
+                try {
+                    await reader.cancel();
+                } catch {}
+
+                return null;
+            }
+
+            chunks.push(Buffer.from(value));
+        }
+
+        return Buffer.concat(chunks, totalBytes).toString("utf8");
+    } finally {
+        try {
+            reader.releaseLock();
+        } catch {}
+    }
+}
 function isPrivateIp(address) {
     const family = net.isIP(address);
     if (family === 4) {
@@ -204,9 +239,9 @@ async function webRequest(url) {
         }
 
         const content =
-            await response.text();
+            await readResponseTextLimited(response, MAX_WEB_CONTENT_BYTES);
 
-        if (Buffer.byteLength(content, "utf8") > MAX_WEB_CONTENT_BYTES) {
+        if (content === null) {
             return {
                 status: "error",
                 code: response.status,
@@ -988,7 +1023,12 @@ async function searchDuckDuckGo(query) {
             return [];
         }
 
-        return parseDuckDuckGoResults(await response.text());
+        const html =
+            await readResponseTextLimited(response, MAX_WEB_CONTENT_BYTES);
+
+        if (html === null) return [];
+
+        return parseDuckDuckGoResults(html);
     } catch (error) {
         console.log(
             `[ULTRON WEB] DuckDuckGo fallback failed: ${safeFetchError(error)}`
@@ -1124,8 +1164,8 @@ function getOfficialTechnicalFallbackResults(query) {
 
     if (value.includes("node.js") || value.includes("nodejs") || value.includes("node lts")) {
         seeds.push(
-            { title: "Node.js — Node.js Releases", url: "https://nodejs.org/en/about/previous-releases", snippet: "Official Node.js release and LTS information." },
-            { title: "Node.js — Download", url: "https://nodejs.org/en/download", snippet: "Official Node.js downloads and release information." }
+            { title: "Node.js â€” Node.js Releases", url: "https://nodejs.org/en/about/previous-releases", snippet: "Official Node.js release and LTS information." },
+            { title: "Node.js â€” Download", url: "https://nodejs.org/en/download", snippet: "Official Node.js downloads and release information." }
         );
     } else if (value.includes("javascript")) {
         seeds.push({ title: "JavaScript | MDN", url: "https://developer.mozilla.org/en-US/docs/Web/JavaScript", snippet: "Official MDN JavaScript documentation." });
@@ -1417,9 +1457,19 @@ async function searchWeb(query) {
         }
 
         const html =
-            await response.text();
+            await readResponseTextLimited(response, MAX_WEB_CONTENT_BYTES);
 
-        if (Buffer.byteLength(html, "utf8") > MAX_WEB_CONTENT_BYTES) {
+        if (html === null) {
+            const fallbackResults =
+                await searchDuckDuckGo(searchQuery);
+
+            if (fallbackResults.length) {
+                return await enrichSearchResults(
+                    searchQuery,
+                    fallbackResults
+                );
+            }
+
             return {
                 status: "error",
                 code: response.status,
@@ -1599,6 +1649,7 @@ module.exports = {
     searchWeb,
     htmlToText
 };
+
 
 
 

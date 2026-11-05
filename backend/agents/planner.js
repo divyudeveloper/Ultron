@@ -1,25 +1,31 @@
-/**
+﻿/**
  * ULTRON Task Planner
- *
- * Phase 4 Step 1:
- * Converts known multi-step commands
- * into structured execution plans.
- *
- * IMPORTANT:
- * This module does NOT execute commands.
+ * Supports single-step and multi-step commands.
  */
 
 const MAX_STEPS = 5;
 
-const SUPPORTED_INTENTS = new Set([
-    "open_calculator",
-    "open_notepad",
-    "open_chrome",
-    "open_vscode",
-    "open_youtube"
-]);
-
-const APP_PATTERNS = [
+const TASK_PATTERNS = [
+    {
+        intent: "system_status",
+        pattern: /\bsystem\s+(status|info|information)\b/i,
+        description: "Check System Status"
+    },
+    {
+        intent: "network_status",
+        pattern: /\b(network|internet)\s+(status|connection)\b/i,
+        description: "Check Network Status"
+    },
+    {
+        intent: "battery_status",
+        pattern: /\bbattery(\s+(status|level))?\b/i,
+        description: "Check Battery Status"
+    },
+    {
+        intent: "uptime",
+        pattern: /\b(uptime|up\s+time)\b/i,
+        description: "Check System Uptime"
+    },
     {
         intent: "open_calculator",
         pattern: /\b(calculator|calc)\b/i,
@@ -69,31 +75,27 @@ function planTask(command) {
 
     const steps = [];
 
-    for (const app of APP_PATTERNS) {
-        if (app.pattern.test(text)) {
+    for (const task of TASK_PATTERNS) {
+        if (task.pattern.test(text)) {
             steps.push(
-                createStep(
-                    app.intent,
-                    app.description
-                )
+                createStep(task.intent, task.description)
             );
         }
     }
 
-    // Preserve the order in which apps appear in the user's command.
     steps.sort((a, b) => {
-        const appA = APP_PATTERNS.find(
-            (app) => app.intent === a.intent
+        const taskA = TASK_PATTERNS.find(
+            task => task.intent === a.intent
         );
 
-        const appB = APP_PATTERNS.find(
-            (app) => app.intent === b.intent
+        const taskB = TASK_PATTERNS.find(
+            task => task.intent === b.intent
         );
 
-        return text.search(appA.pattern) - text.search(appB.pattern);
+        return text.search(taskA.pattern) - text.search(taskB.pattern);
     });
 
-    if (steps.length < 2) {
+    if (steps.length === 0) {
         return {
             success: false,
             reason: "no_supported_plan",
@@ -109,18 +111,6 @@ function planTask(command) {
         };
     }
 
-    const invalidStep = steps.find(
-        (step) => !SUPPORTED_INTENTS.has(step.intent)
-    );
-
-    if (invalidStep) {
-        return {
-            success: false,
-            reason: "unsupported_intent",
-            steps: []
-        };
-    }
-
     return {
         success: true,
         type: "sequential",
@@ -131,4 +121,3 @@ function planTask(command) {
 module.exports = {
     planTask
 };
-

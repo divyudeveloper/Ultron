@@ -1,4 +1,4 @@
-﻿﻿/* =========================================================
+﻿/* =========================================================
    ULTRON AI SERVICE
 ========================================================= */
 
@@ -754,7 +754,7 @@ async function processAIMessage(message) {
                             options: {
                                 temperature: 0.3,
                                 top_p: 0.85,
-                                num_predict: 200
+                                num_predict: 1000
                             },
 
                             keep_alive: "10m"
@@ -1228,7 +1228,7 @@ ${firstPageContent}`
                                 options: {
                                     temperature: 0.3,
                                     top_p: 0.85,
-                                    num_predict: 250
+                                    num_predict: 1000
                                 },
 
                                 keep_alive: "10m"
@@ -1362,7 +1362,7 @@ ${firstPageContent}`
                             options: {
                                 temperature: 0.3,
                                 top_p: 0.85,
-                                num_predict: 200
+                                num_predict: 1000
                             },
 
                             keep_alive: "10m"
@@ -1515,7 +1515,7 @@ ${firstPageContent}`
                     options: {
                         temperature: 0.3,
                         top_p: 0.85,
-                        num_predict: 100
+                        num_predict: 1000
                     },
                     keep_alive: "10m"
                 })
@@ -1554,11 +1554,91 @@ ${firstPageContent}`
     const data =
         await response.json();
 
-    const aiResponse =
+    let aiResponse =
         String(
             data?.message?.content || ""
         ).trim();
 
+    let continuationCount = 0;
+
+    while (
+        data?.done_reason === "length" &&
+        continuationCount < 3
+    ) {
+
+        continuationCount++;
+
+        console.log(
+            `[ULTRON] Response limit reached. Continuing ${continuationCount}/3...`
+        );
+
+        const continuationResponse =
+            await fetch(
+                OLLAMA_URL,
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type":
+                            "application/json"
+                    },
+
+                    body: JSON.stringify({
+
+                        model:
+                            OLLAMA_MODEL,
+
+                        messages: [
+                            ...messages,
+                            {
+                                role: "assistant",
+                                content:
+                                    aiResponse
+                            },
+                            {
+                                role: "user",
+                                content:
+                                    "Continue exactly from where you stopped. Do not repeat anything. Continue the incomplete answer or code."
+                            }
+                        ],
+
+                        stream: false,
+                        think: false,
+
+                        options: {
+                            temperature: 0.3,
+                            top_p: 0.85,
+                            num_predict: 1000
+                        },
+
+                        keep_alive: "10m"
+                    })
+                }
+            );
+
+        if (!continuationResponse.ok) {
+            break;
+        }
+
+        const continuationData =
+            await continuationResponse.json();
+
+        const continuationText =
+            String(
+                continuationData?.message?.content || ""
+            ).trim();
+
+        if (!continuationText) {
+            break;
+        }
+
+        aiResponse +=
+            "\n" +
+            continuationText;
+
+        data.done_reason =
+            continuationData?.done_reason;
+    }
     if (!aiResponse) {
 
         return {
@@ -1637,6 +1717,7 @@ module.exports = {
     getAIStatus,
     processAIMessage
 };
+
 
 
 

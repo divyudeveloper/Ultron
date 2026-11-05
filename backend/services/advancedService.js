@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ULTRON Advanced Service
  * Safe, additive capabilities for diagnostics, skills, workspace access,
  * web research dispatch and sequential task execution.
@@ -135,7 +135,7 @@ async function executeTask(task) {
         const plan = planner.planTask(command.trim());
         if (!plan || plan.success !== true) {
             commandResults.push({ command, status: "rejected", reason: plan?.reason || "no_plan" });
-            continue;
+            break;
         }
         const result = await orchestrator.executePlan(plan, command.trim());
         commandResults.push({ command, ...result });
@@ -167,3 +167,5 @@ module.exports = {
     executeTask,
     research
 };
+
+

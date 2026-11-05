@@ -51,6 +51,8 @@ async function handleCommand(req, res) {
         let result =
             await executeCommand(safeCommand);
 
+        console.log("[DEBUG COMMAND RESULT]:", result);
+
         if (
             result &&
             result.status === "success" &&
@@ -101,6 +103,9 @@ async function handleCommand(req, res) {
 module.exports = {
     handleCommand
 };
+
+
+
 
 
 

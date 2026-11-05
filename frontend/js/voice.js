@@ -208,6 +208,8 @@ if (voiceState.supported) {
                SPEAK RESPONSE
             ============================================= */
 
+            voiceState.processing = false;
+
             if (
                 typeof speakResponse ===
                 "function"
@@ -224,6 +226,8 @@ if (voiceState.supported) {
 
 
         } catch (error) {
+
+            voiceState.processing = false;
 
             console.error(
                 "ULTRON voice AI error:",
@@ -327,7 +331,6 @@ if (voiceState.supported) {
     recognition.onerror = (event) => {
 
         voiceState.listening = false;
-        voiceState.processing = false;
 
         const voiceButton =
             document.getElementById("voiceButton");
@@ -352,6 +355,10 @@ if (voiceState.supported) {
             "ULTRON voice error:",
             event.error
         );
+
+        if (voiceState.autoListening) {
+            scheduleAutoVoiceRestart();
+        }
     };
 }
 
@@ -482,7 +489,7 @@ function stopVoiceRecognition() {
 
 
 function scheduleAutoVoiceRestart() {
-    if (!voiceState.autoListening || !recognition) return;
+    if (!voiceState.autoListening || !recognition || voiceState.processing) return;
 
     clearTimeout(voiceState.restartTimer);
     voiceState.restartTimer = setTimeout(() => {
@@ -567,6 +574,11 @@ function speakResponse(text) {
         utterance
     );
 }
+
+
+
+
+
 
 
 

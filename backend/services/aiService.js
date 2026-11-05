@@ -1,4 +1,4 @@
-ï»¿/*
+/*
 =========================================================
    ULTRON AI SERVICE
 =========================================================
@@ -49,7 +49,7 @@ const OLLAMA_MODEL =
 const OLLAMA_TIMEOUT_MS =
     positiveNumber(
         process.env.OLLAMA_TIMEOUT_MS,
-        90000
+        300000
     );
 
 /* =========================================================
@@ -157,7 +157,8 @@ function cleanMemoryContent(value) {
         .replace(/["'`]+$/, "")
         .trim();
 
-    text = text.replace(/[.!?]+$/, "");
+    text = text.replace(/^(?:karo\s+ki|ki)\s+/i, "")
+        .replace(/[.!?]+$/, "");
 
     return text.trim();
 }
@@ -215,7 +216,7 @@ async function askOllama(messages, options = {}) {
                         repeat_penalty:
                             options.repeat_penalty ?? 1.15,
                         num_predict:
-                            options.num_predict ?? 220
+                            options.num_predict ?? 500
                     },
                     keep_alive: "10m"
                 })
@@ -1570,8 +1571,8 @@ function handleMemoryQuestion(message) {
 function safeConversationContext() {
     try {
         return truncate(
-            buildConversationContext(8),
-            6000
+            buildConversationContext(4),
+            3000
         ) || "No previous conversation.";
     } catch (error) {
         console.error(
@@ -2244,7 +2245,7 @@ function extractResearchTopic(message) {
         },
         {
             regex:
-                /\b(.+?)['â€™]s\s+(?:latest|current)\s+(?:(?:stable|lts)\s+)?(?:version|release|releases)\b/i,
+                /\b(.+?)['’]s\s+(?:latest|current)\s+(?:(?:stable|lts)\s+)?(?:version|release|releases)\b/i,
             group: 1
         },
         {
@@ -2276,6 +2277,22 @@ function extractResearchTopic(message) {
             topic &&
             !/^(?:stable|lts|latest|current|version|release)$/i.test(topic)
         ) {
+            return topic;
+        }
+    }
+
+    const naturalResearch = text.match(
+        /^(.+?)\s+(?:web|internet)\s+se\s+(?:latest\s+|reliable\s+|latest\s+reliable\s+)?(?:information\s+)?research\s+karke\s+(?:batao|bata\s+do|bataiye|samjhao|samjha\s+do)\s*[?.!]*$/i
+    );
+
+    if (naturalResearch?.[1]) {
+        const topic = cleanTopic(
+            naturalResearch[1]
+                .replace(/\s+(?:kya\s+hot[a-z]*\s+hai|what\s+is|how\s+does)\s*[?.!]*$/i, "")
+                .trim()
+        );
+
+        if (topic) {
             return topic;
         }
     }
@@ -2915,7 +2932,7 @@ async function processAIMessage(message) {
     /* =====================================================
        DIRECT MEMORY QUESTIONS
        
-       READ ONLY â€” AFTER WRITE COMMANDS
+       READ ONLY — AFTER WRITE COMMANDS
     ===================================================== */
 
     const memoryQuestion =
@@ -2978,15 +2995,17 @@ async function processAIMessage(message) {
         const isStoryRequest =
             /story|kahani|suna/i.test(userMessage);
 
+        const isCodeRequest = /code|html|css|javascript|js|website|landing page/i.test(userMessage);
+
         const memoryContext =
-            isStoryRequest
+            isStoryRequest || isCodeRequest
                 ? ""
                 : safeMemoryContext(
                     userMessage
                 );
 
         const conversationContext =
-            isStoryRequest
+            isStoryRequest || isCodeRequest
                 ? ""
                 : safeConversationContext();
 
@@ -3044,11 +3063,11 @@ Do not treat it as a memory unless the user explicitly stated the fact.`
                             ? 1.15
                             : 1.05,
                     num_predict:
-                        /story|kahani|suna|samjha|explain|explanation|detail|details|describe/i.test(
+                        /story|kahani|suna|samjha|explain|explanation|detail|details|describe|code|html|css|javascript|js|website|landing page/i.test(
                             userMessage
                         )
-                            ? 320
-                            : 320
+                            ? 1100
+                            : 500
                 }
             );
 
@@ -3065,14 +3084,14 @@ Do not treat it as a memory unless the user explicitly stated the fact.`
         );
     } catch (error) {
         console.error(
-            "[ULTRON] Ollama error:",
+            "[ULTRON] AI provider error:",
             error
         );
 
         return {
             status: "error",
             intent: "conversation",
-            source: "ollama",
+            source: config.ai?.provider || "unknown",
             message:
                 `ULTRON AI response nahi de paaya: ${errorMessage(error)}`
         };
@@ -3104,6 +3123,22 @@ module.exports = {
     getAIStatus,
     processAIMessage
 };
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

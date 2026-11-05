@@ -1,4 +1,4 @@
-﻿const systemAgent = require("../agents/systemAgent");
+const systemAgent = require("../agents/systemAgent");
 const agentRegistry = require("../agents/agentRegistry");
 const planner = require("../agents/planner");
 const orchestrator = require("../agents/orchestrator");
@@ -21,7 +21,10 @@ const { exec, spawn } = require("child_process");
 const {
     executeDesktopAction,
     verifyProcessRunning,
-    executeAndVerifyApp
+    executeAndVerifyApp,
+    closeApp,
+    closeAllApps,
+    openApp,
 } = require("../agents/desktopAgent");
 
 const {
@@ -78,6 +81,23 @@ function removeAssistantPrefix(text) {
 
 
 function openUrl(url, intent, message) {
+    let targetPath = "C:\\";
+
+    const match = String(url || "").match(
+        /^(?:open|launch|start|run|khol|kholo)\s+(?:the\s+)?(.+)$/i
+    );
+
+
+    if (
+        match &&
+        (
+            /^[a-z]:$/i.test(match[1].trim()) ||
+            /^[a-z]:[\\/]/i.test(match[1].trim())
+        )
+    ) {
+        targetPath = match[1].trim();
+    }
+
     return new Promise((resolve) => {
         let parsedUrl;
 
@@ -140,6 +160,7 @@ function openUrl(url, intent, message) {
 /* =========================================================
    OPEN COMMAND MATCHER
 ========================================================= */
+
 
 function matchesOpenCommand(text, target) {
 
@@ -208,49 +229,91 @@ function detectIntent(command) {
     }
 
 
+    if (/^(?:type\s+.+|.+\s+type\s+(?:karo|kar|do|kardo)[.!]?)$/i.test(rawText.trim())) {
+        return "type_text";
+    }
+
+    if (/^(?:clear|erase|delete\s+text|text\s+hatao|text\s+hata\s+do|sab\s+hatao|sab\s+hata\s+do|sab\s+delete\s+karo|delete\s+karo)[.!]?$/i.test(rawText.trim())) {
+        return "clear_text";
+    }
     // Handle greetings before removing the assistant prefix.
     if (/^(?:hi|hello|hey|hii|helo)(?:\s+ultron)?$/i.test(rawText)) {
         return "greeting";
     }
 
+        if (/^(?:who created you|who made you|who developed you|who built you|who designed you|who coded you|who programmed you|who is your creator|who is your developer|who is your maker|tumhe kisne banaya|tujhe kisne banaya|tumko kisne banaya|aapko kisne banaya|tumhara creator kaun(?: hai)?|tumhara developer kaun(?: hai)?|tumhara maker kaun(?: hai)?|ultron ko kisne banaya(?: hai)?|ultron ka creator kaun(?: hai)?|creator kaun hai|developer kaun hai)$/i.test(rawText.trim().replace(/[?!.]+$/, ""))) {
+        return "creator";
+    }
+
     const text =
         removeAssistantPrefix(rawText);
 
-
-    
-    if (/^(?:press tab|tab)$/i.test(text)) {
+    if (/^(?:who created you|who made you|who developed you|who built you|who designed you|who coded you|who programmed you|who is your creator|who is your developer|who is your maker|tumhe kisne banaya|tujhe kisne banaya|tumko kisne banaya|aapko kisne banaya|tumhara creator kaun(?: hai)?|tumhara developer kaun(?: hai)?|tumhara maker kaun(?: hai)?|ultron ko kisne banaya(?: hai)?|ultron ka creator kaun(?: hai)?|creator kaun hai|developer kaun hai)$/i.test(text.trim().replace(/[?!.]+$/, ""))) {
+        return "creator";
+    }
+if (/^(?:press tab|tab)$/i.test(text.trim().replace(/[?!.]+$/, ""))) {
     return "keyboard_tab";
 }
 
-if (/^(?:press enter|enter)$/i.test(text)) {
+if (/^(?:press enter|enter)$/i.test(text.trim().replace(/[?!.]+$/, ""))) {
     return "keyboard_enter";
 }
 
-if (/^(?:select all|select everything|ctrl\s+a|control\s+a)$/i.test(text)) {
+if (/^(?:backspace|press backspace|backspace dabao|peeche hatao|peeche jao)$/i.test(text.trim().replace(/[?!.]+$/, ""))) {
+    return "keyboard_backspace";
+}
+
+if (/^(?:escape|esc|press escape|esc dabao|escape dabao)$/i.test(text.trim().replace(/[?!.]+$/, ""))) {
+    return "keyboard_escape";
+}
+if (/^(?:space|press space|space dabao|take space)$/i.test(text.trim().replace(/[?!.]+$/, ""))) {
+    return "keyboard_space";
+}
+if (/^(?:delete|press delete|delete dabao|delete dabav|delete dabao)$/i.test(text.trim().replace(/[?!.]+$/, ""))) {
+    return "keyboard_delete";
+}
+
+if (/^(?:left arrow|press left arrow|left)$/i.test(text.trim().replace(/[?!.]+$/, ""))) {
+    return "keyboard_left";
+}
+
+if (/^(?:right arrow|press right arrow|right)$/i.test(text.trim().replace(/[?!.]+$/, ""))) {
+    return "keyboard_right";
+}
+
+if (/^(?:up arrow|press up arrow|up)$/i.test(text.trim().replace(/[?!.]+$/, ""))) {
+    return "keyboard_up";
+}
+
+if (/^(?:down arrow|press down arrow|down)$/i.test(text.trim().replace(/[?!.]+$/, ""))) {
+    return "keyboard_down";
+}
+
+if (/^(?:select all|select everything|ctrl\s+a|control\s+a)$/i.test(text.trim().replace(/[?!.]+$/, ""))) {
         return "keyboard_ctrl_a";
     }
 
-    if (/^(?:copy|copy this|ctrl\s+c|control\s+c)$/i.test(text)) {
+    if (/^(?:copy|copy this|ctrl\s+c|control\s+c)$/i.test(text.trim().replace(/[?!.]+$/, ""))) {
         return "keyboard_ctrl_c";
     }
 
-    if (/^(?:paste|paste this|ctrl\s+v|control\s+v)$/i.test(text)) {
+    if (/^(?:paste|paste this|ctrl\s+v|control\s+v)$/i.test(text.trim().replace(/[?!.]+$/, ""))) {
         return "keyboard_ctrl_v";
     }
 
-    if (/^(?:cut|cut this|ctrl\s+x|control\s+x)$/i.test(text)) {
+    if (/^(?:cut|cut this|ctrl\s+x|control\s+x)$/i.test(text.trim().replace(/[?!.]+$/, ""))) {
         return "keyboard_ctrl_x";
     }
 
-    if (/^(?:save|save this|ctrl\s+s|control\s+s)$/i.test(text)) {
+    if (/^(?:save|save this|ctrl\s+s|control\s+s)$/i.test(text.trim().replace(/[?!.]+$/, ""))) {
         return "keyboard_ctrl_s";
     }
 
-    if (/^(?:undo|undo that|ctrl\s+z|control\s+z)$/i.test(text)) {
+    if (/^(?:undo|undo that|undo karo|undo kar do|ctrl\s+z|control\s+z)$/i.test(text.trim().replace(/[?!.]+$/, ""))) {
         return "keyboard_ctrl_z";
     }
 
-    if (/^(?:redo|redo that|ctrl\s+y|control\s+y)$/i.test(text)) {
+    if (/^(?:redo|redo that|redo karo|redo kar do|ctrl\s+y|control\s+y)$/i.test(text.trim().replace(/[?!.]+$/, ""))) {
         return "keyboard_ctrl_y";
     }
 /* =====================================================
@@ -415,6 +478,10 @@ if (/^(?:select all|select everything|ctrl\s+a|control\s+a)$/i.test(text)) {
         text.includes("memory dikhao") ||
         text.includes("meri memory") ||
         text.includes("what do you remember")
+     ||
+        /^mera .+ kya hai\??$/.test(text) ||
+        /^meri .+ kya hai\??$/.test(text) ||
+        text.includes("maine kya yaad rakhne ko kaha")
     ) {
         return "memory";
     }
@@ -430,12 +497,37 @@ if (/^(?:select all|select everything|ctrl\s+a|control\s+a)$/i.test(text)) {
 
 
     if (
-        /^(?:open|launch|start|run)\s+(?:notepad|note\s+pad|calculator|calc|chrome|vscode|vs\s*code|visual\s+studio\s+code)\s+(?:and|then)\s+type\s+.+/i.test(text) ||
-        /^(?:open|launch|start|run)\s+(?:notepad|note\s+pad|calculator|calc|chrome|vscode|vs\s*code|visual\s+studio\s+code|youtube)\s+(?:and|then)\s+(?:open|launch|start|run)?\s*(?:notepad|note\s+pad|calculator|calc|chrome|vscode|vs\s*code|visual\s+studio\s+code|youtube)$/i.test(text)
+        /^(?:open|launch|start|run|khol|kholo)\s+.+/i.test(text) &&
+        /(?:,|\s+(?:and|then)\s+)/i.test(text)
     ) {
         return "desktop_multi_action";
     }
-    if (/^type\s+.+/i.test(rawText.trim())) {
+
+    if (
+        /.+\s+(?:type|press|dabao|dabav|enter|backspace|delete|tab|space|escape|esc)\b.+/i.test(text) &&
+        /(?:,|\s+(?:and|then)\s+)/i.test(text)
+    ) {
+        return "desktop_multi_action";
+    }
+    if (/^(?:close|exit|quit)\s+(?:the\s+)?gmail[.!]?$/i.test(rawText.trim())) {
+    return "close_gmail";
+}
+
+if (/^(?:close|exit|quit)\s+(?:the\s+)?instagram[.!]?$/i.test(rawText.trim())) {
+    return "close_instagram";
+}
+
+if (/^(?:close|exit|quit)\s+(?:the\s+)?whatsapp[.!]?$/i.test(rawText.trim())) {
+    return "close_whatsapp";
+}
+
+if (/^(?:close|exit|quit)\s+(?:the\s+)?chrome[.!]?$/i.test(rawText.trim())) {
+    return "close_chrome";
+}
+if (/^(?:close|exit|quit)\s+(?:the\s+)?youtube[.!]?$/i.test(rawText.trim())) {
+        return "close_youtube";
+    }
+    if (/^(?:type\s+.+|.+\s+type\s+(?:karo|kar|do|kardo)[.!]?)$/i.test(rawText.trim())) {
         return "type_text";
     }
 
@@ -451,18 +543,23 @@ if (/^(?:select all|select everything|ctrl\s+a|control\s+a)$/i.test(text)) {
     if (/^(?:advanced\s+)?skills?(?:\s+(?:check|status|dikhao|batao|bata|show))?$/i.test(text)) {
         return "advanced_skills";
     }
-
-    if (/^(?:advanced\s+)?workspace(?:\s+(?:check|status|dikhao|batao|bata|show|list))?$/i.test(text)) {
-        return "advanced_workspace";
-    }
-
-
-    /* =====================================================
-       WEBSITE / APP OPENING
-       IMPORTANT: BEFORE WEB SEARCH
-    ===================================================== */
-
+    // CLOSE ALL APPS
     if (
+        /^(?:sab|saare|sare|all)\s+(?:apps?\s+)?(?:band|bandh)\s*(?:karo|kar do)?[.!]?$/i.test(rawText) ||
+        /^(?:close|exit|quit)\s+(?:all|sab)\s+(?:apps?)?[.!]?$/i.test(rawText)
+    ) {
+        return "close_all_apps";
+    }
+    // CLOSE APP
+    if (
+        /^(?:close|exit|quit|band|bandh)\s+(?:the\s+)?(?:notepad|note\s+pad|calculator|calc|chrome|vscode|vs\s*code|visual\s+studio\s+code)[.!]?$/i.test(rawText) ||
+        /^(?:notepad|note\s+pad|calculator|calc|chrome|vscode|vs\s*code|visual\s+studio\s+code)\s+(?:close|exit|quit|band|bandh)[.!]?$/i.test(rawText)
+    ) {
+        return "close_app";
+    }
+if (
+
+
         matchesOpenCommand(
             rawText,
             "(?:calculator|calc|calcutre|calcultor|calculater)"
@@ -489,6 +586,14 @@ if (/^(?:select all|select everything|ctrl\s+a|control\s+a)$/i.test(text)) {
         )
     ) {
         return "open_chrome";
+    }
+
+
+    if (
+        /^(?:open|launch|start|run|khol|kholo)\s+(?:the\s+)?[a-z]:[\\/].+/i.test(rawText.trim()) ||
+        /^(?:open|launch|start|run|khol|kholo)\s+(?:the\s+)?[a-z]:$/i.test(rawText.trim())
+    ) {
+        return "open_explorer_path";
     }
 
 
@@ -675,6 +780,16 @@ if (/^(?:select all|select everything|ctrl\s+a|control\s+a)$/i.test(text)) {
         return "instagram_message";
     }
 
+
+    /* =====================================================
+       CREATOR
+    ===================================================== */
+
+    if (
+        /^(?:who\s+(?:(?:created|developed|made|built|designed|programmed|coded)\s+(?:you|ultron|this\s+ai))|who\s+is\s+(?:your\s+)?(?:creator|developer|maker|builder|designer|programmer)|who\s+is\s+behind\s+(?:you|ultron|this\s+ai)|(?:tumhe|tujhe|tumko|aapko)\s+(?:kisne|kisine)\s+(?:banaya|create|created|develop|developed|made|built|programmed|coded)\s*(?:(?:kiya|kia))?\s*(?:hai|tha)?|(?:kisne|kisine)\s+(?:tumhe|tujhe|tumko|aapko)\s+(?:banaya|create|created|develop|developed|made|built|programmed|coded)\s*(?:(?:kiya|kia))?\s*(?:hai|tha)?|(?:tumhe|tujhe|tumko|aapko)\s+(?:kisne|kisine)\s+(?:banaya|create|develop|made|built)\s*(?:(?:kiya|kia))?\s*(?:hai|tha)?|(?:kisne|kisine)\s+(?:banaya|create|develop|made|built)\s+(?:tumhe|tujhe|tumko|aapko)\s*(?:kiya)?\s*(?:hai|tha)?|(?:ultron\s+)?(?:ko\s+)?(?:kisne|kisine)\s+(?:banaya|create|created|develop|developed|made|built|programmed|coded)\s*(?:(?:kiya|kia))?\s*(?:hai|tha)?|(?:kisne|kisine)\s+(?:ultron)\s+(?:banaya|create|created|develop|developed|made|built)\s*(?:(?:kiya|kia))?\s*(?:hai|tha)?|(?:tumhara|aapka|ultron\s+ka)\s+(?:creator|developer|maker|builder|programmer)\s+(?:kaun|kon)\s*(?:hai)?|(?:creator|developer|maker|builder|programmer)\s+(?:kaun|kon)\s+(?:hai)?|who\s+(?:made|created|developed|built|programmed|coded)\s+this\s+ai)$/i.test(text)
+    ) {
+        return "creator";
+    }
 
     /* =====================================================
        UNKNOWN
@@ -1119,7 +1234,23 @@ function openChrome() {
 }
 
 
-function openExplorer() {
+function openExplorer(command = "") {
+
+    let targetPath = "C:\\";
+
+    const match = String(command || "").match(
+        /^(?:open|launch|start|run|khol|kholo)\s+(?:the\s+)?(.+)$/i
+    );
+
+    if (
+        match &&
+        (
+            /^[a-z]:$/i.test(match[1].trim()) ||
+            /^[a-z]:[\\/]/i.test(match[1].trim())
+        )
+    ) {
+        targetPath = match[1].trim();
+    }
 
     return new Promise((resolve) => {
 
@@ -1128,7 +1259,7 @@ function openExplorer() {
             const explorer =
                 spawn(
                     "explorer.exe",
-                    ["C:\\"],
+                    [targetPath],
                     {
                         detached: true,
                         stdio: "ignore",
@@ -1208,13 +1339,8 @@ function openGoogle() {
 }
 
 
-function openWhatsApp() {
-
-    return openUrl(
-        "https://web.whatsapp.com",
-        "open_whatsapp",
-        "WhatsApp Web open kar diya."
-    );
+async function openWhatsApp() {
+    return await executeDesktopAction("whatsapp");
 }
 
 
@@ -1749,6 +1875,14 @@ async function executeCommandInternal(command) {
 
     const detectedIntent = detectIntent(normalizedCommand);
 
+    if (detectedIntent === "creator") {
+        return {
+            status: "success",
+            intent: "creator",
+            message: "Mujhe Divyansh Kande ne develop kiya hai. Main ULTRON AI hoon."
+        };
+    }
+
     const registryResult =
         await agentRegistry.handleIntent(
             detectedIntent,
@@ -1759,23 +1893,25 @@ async function executeCommandInternal(command) {
         return registryResult;
     }
 
-    const intent =
-        detectIntent(
-            normalizedCommand
-        );
-
-
-    console.log(
-        `[ULTRON] Command: "${normalizedCommand}" -> Intent: ${intent}`
+console.log(
+        `[ULTRON] Command: "${normalizedCommand}" -> Intent: ${detectedIntent}`
     );
 
 
-    switch (intent) {
+    switch (detectedIntent) {
 
 
         /* =================================================
            GREETING
         ================================================= */
+
+        case "creator":
+
+            return {
+                status: "success",
+                intent: "creator",
+                message: "Mujhe Divyansh Kande ne develop kiya hai. Main ULTRON AI hoon."
+            };
 
         case "greeting":
 
@@ -1920,60 +2056,149 @@ async function executeCommandInternal(command) {
         ================================================= */
 
         case "desktop_multi_action": {
-            const typeMatch = normalizedCommand.match(
-                /^(?:open|launch|start|run)\s+(.+?)\s+(?:and|then)\s+type\s+(.+)$/i
-            );
-
-            const openTwoMatch = normalizedCommand.match(
-                /^(?:open|launch|start|run)\s+(.+?)\s+(?:and|then)\s+(?:(?:open|launch|start|run)\s+)?(.+)$/i
-            );
+            const multiActionCommand = String(command || "").trim();
 
             const appName = (name) => {
                 const value = String(name || "").trim().toLowerCase();
+
                 if (/^(?:notepad|note\s+pad)$/.test(value)) return "notepad";
                 if (/^(?:calculator|calc)$/.test(value)) return "calculator";
                 if (/^chrome$/.test(value)) return "chrome";
                 if (/^(?:vscode|vs\s*code|visual\s+studio\s+code)$/.test(value)) return "vscode";
                 if (/^youtube$/.test(value)) return "youtube";
+
                 return null;
             };
 
-            if (openTwoMatch) {
-                const first = appName(openTwoMatch[1]);
-                const second = appName(openTwoMatch[2]);
-                if (!first || !second) {
-                    return { status: "error", intent: "desktop_multi_action", message: "Unsupported multi-action app." };
+            const runAction = async (part) => {
+                const step = String(part || "").trim();
+
+                if (!step) {
+                    return { success: true };
                 }
-                const results = [];
-                for (const action of [first, second]) {
-                    if (action === "youtube") results.push(await openYouTube());
-                    else results.push(await executeDesktopAction(action));
+
+                const openMatch = step.match(
+                    /^(?:(?:open|launch|start|run|khol|kholo)\s+(.+)|(.+?)\s+(?:open|launch|start|run|khol|kholo))[.!]?$/i
+                );
+
+                if (openMatch) {
+                    const app = appName(openMatch[1] || openMatch[2]);
+
+                    if (!app) {
+                        return {
+                            success: false,
+                            message: `Unsupported app: ${openMatch[1] || openMatch[2]}`
+                        };
+                    }
+
+                    if (app === "youtube") {
+                        return await openYouTube();
+                    }
+
+                    return await executeDesktopAction(app);
                 }
-                const failed = results.find(r => !r || r.success === false || r.status === "error");
-                return failed
-                    ? { status: "error", intent: "desktop_multi_action", message: failed.message || "Multi-action failed." }
-                    : { status: "success", intent: "desktop_multi_action", message: "Apps exact order mein open kar diye." };
+
+                const typeMatch = step.match(
+                    /^(.+?)\s+(?:type|type\s+)(?:karo|kar|do|kardo)[.!]?$/i
+                );
+
+                if (typeMatch) {
+                    return await executeDesktopAction("type", typeMatch[1].trim());
+                }
+
+                const directTypeMatch = step.match(
+                    /^type\s+(.+?)[.!]?$/i
+                );
+
+                if (directTypeMatch) {
+                    return await executeDesktopAction("type", directTypeMatch[1].trim());
+                }
+
+                const keyPatterns = [
+                    [/^(?:press\s+)?enter(?:\s+dabao|\s+dabav)?[.!]?$/i, "enter"],
+                    [/^(?:press\s+)?backspace(?:\s+dabao|\s+dabav)?[.!]?$/i, "backspace"],
+                    [/^(?:press\s+)?tab(?:\s+dabao|\s+dabav)?[.!]?$/i, "tab"],
+                    [/^(?:press\s+)?space(?:\s+dabao|\s+dabav)?[.!]?$/i, "space"],
+                    [/^(?:press\s+)?(?:escape|esc)(?:\s+dabao|\s+dabav)?[.!]?$/i, "escape"],
+                    [/^(?:press\s+)?delete(?:\s+dabao|\s+dabav)?[.!]?$/i, "delete"],
+                    [/^(?:press\s+)?left\s+arrow[.!]?$/i, "left"],
+                    [/^(?:press\s+)?right\s+arrow[.!]?$/i, "right"],
+                    [/^(?:press\s+)?up\s+arrow[.!]?$/i, "up"],
+                    [/^(?:press\s+)?down\s+arrow[.!]?$/i, "down"]
+                ];
+
+                for (const [pattern, key] of keyPatterns) {
+                    if (pattern.test(step)) {
+                        return await executeDesktopAction("press_key", key);
+                    }
+                }
+
+                if (/^(?:clear|erase|delete\s+text|text\s+hatao|text\s+hata\s+do|sab\s+hatao|sab\s+hata\s+do)[.!]?$/i.test(step)) {
+                    return await executeDesktopAction("clear");
+                }
+
+                return {
+                    success: false,
+                    message: `Multi-action step samajh nahi aaya: ${step}`
+                };
+            };
+
+            const parts = multiActionCommand
+                .replace(/\s+(?:and|then)\s+/gi, ".")
+                .split(/[.,]+/)
+                .map(part => part.trim())
+                .filter(Boolean);
+
+            const normalizedParts = [];
+
+            for (let i = 0; i < parts.length; i++) {
+                const current = parts[i];
+
+                if (
+                    appName(current) &&
+                    parts[i + 1] &&
+                    /^(?:khol|kholo|open|launch|start|run)$/i.test(parts[i + 1])
+                ) {
+                    normalizedParts.push(`${parts[i + 1]} ${current}`);
+                    i++;
+                    continue;
+                }
+
+                normalizedParts.push(current);
             }
 
-            if (typeMatch) {
-                const target = appName(typeMatch[1]);
-                const textToType = typeMatch[2].trim();
-                if (!target || target === "youtube") {
-                    return { status: "error", intent: "desktop_multi_action", message: "Ye app type-action ke liye supported nahi hai." };
-                }
-                const opened = await executeDesktopAction(target);
-                if (!opened || opened.success === false) {
-                    return { status: "error", intent: "desktop_multi_action", message: opened?.message || "Desktop app open nahi hua." };
-                }
-                await new Promise(resolve => setTimeout(resolve, 1000));
-                return await executeDesktopAction("type", textToType);
+            if (normalizedParts.length < 2) {
+                return {
+                    status: "error",
+                    intent: "desktop_multi_action",
+                    message: "Multi-action command samajh nahi aaya."
+                };
             }
 
-            return { status: "error", intent: "desktop_multi_action", message: "Multi-action command samajh nahi aaya." };
-        }
+            const results = [];
 
-        case "keyboard_tab":
-    return await executeDesktopAction("press_key", "tab");
+            for (const part of normalizedParts) {
+                const result = await runAction(part);
+                results.push(result);
+
+                if (!result || result.success === false || result.status === "error") {
+                    return {
+                        status: "error",
+                        intent: "desktop_multi_action",
+                        message: result?.message || `Step failed: ${part}`
+                    };
+                }
+
+                await new Promise(resolve => setTimeout(resolve, 300));
+            }
+
+            return {
+                status: "success",
+                intent: "desktop_multi_action",
+                message: "Multi-action command successfully complete."
+            };
+        }        case "keyboard_space":
+    return await executeDesktopAction("press_key", "space");
 
 case "keyboard_tab":
     return await executeDesktopAction("press_key", "tab");
@@ -1981,6 +2206,25 @@ case "keyboard_tab":
 case "keyboard_enter":
     return await executeDesktopAction("press_key", "enter");
 
+case "keyboard_backspace":
+    return await executeDesktopAction("press_key", "backspace");
+
+case "keyboard_escape":
+    return await executeDesktopAction("press_key", "escape");
+case "keyboard_delete":
+    return await executeDesktopAction("press_key", "delete");
+
+case "keyboard_left":
+    return await executeDesktopAction("press_key", "left");
+
+case "keyboard_right":
+    return await executeDesktopAction("press_key", "right");
+
+case "keyboard_up":
+    return await executeDesktopAction("press_key", "up");
+
+case "keyboard_down":
+    return await executeDesktopAction("press_key", "down");
 case "keyboard_ctrl_a":
             return await executeDesktopAction("press_key", "ctrl+a");
 
@@ -2003,30 +2247,62 @@ case "keyboard_ctrl_a":
             return await executeDesktopAction("press_key", "ctrl+y");
         case "type_text": {
 
-            const textToType = normalizedCommand.replace(/^type\s+/i, "").trim();
+            const textToType = normalizedCommand
+                .replace(/^type\s+/i, "")
+                .replace(/\s+type\s+(?:karo|kar|do|kardo)[.!]?$/i, "")
+                .trim();
 
             return await executeDesktopAction("type", textToType);
         }
 
 
-        case "open_calculator":
+        case "close_active":
+            return await executeDesktopAction("close_active");
 
-            return await openCalculator();
+        case "clear_text":
+            return await executeDesktopAction("clear");
+        case "close_instagram":
+    return await executeDesktopAction("press_key", "ctrl+w");
+
+case "close_gmail":
+    return await executeDesktopAction("press_key", "ctrl+w");
+
+case "close_whatsapp":
+    return await executeDesktopAction("press_key", "ctrl+w");
+
+case "close_chrome":
+    return await closeApp("chrome");
+case "close_youtube":
+            return await executeDesktopAction("press_key", "ctrl+w");
+        case "close_all_apps":
+            return await closeAllApps();
+
+        case "close_app": {
+            const app = normalizedCommand.replace(/^(?:close|exit|quit|band|bandh)\s+(?:the\s+)?/i, "").replace(/\s+(?:close|exit|quit|band|bandh)[.!]?$/i, "").replace(/[.!]+$/, "").trim();
+            return await closeApp(app);
+        }
+
+        case "open_calculator":
+            return await openApp("calc.exe");
 
 
         case "open_notepad":
-
-            return await openNotepad();
+            return await openApp("notepad.exe");
 
 
         case "open_chrome":
-
-            return await openChrome();
+            return await openApp("chrome.exe");
 
 
         case "open_explorer":
 
             return await openExplorer();
+
+
+
+        case "open_explorer_path":
+
+            return await openExplorer(command);
 
 
         case "open_youtube":
@@ -2035,8 +2311,7 @@ case "keyboard_ctrl_a":
 
 
         case "open_vscode":
-
-            return await openVSCode();
+            return await openApp("code");
 
 
         case "open_google":
@@ -2256,6 +2531,86 @@ module.exports = {
     executeCommand,
     detectIntent
 };
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
